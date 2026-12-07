@@ -87,7 +87,17 @@ In the API host settings, set `CLIENT_URL=https://ldrs-blue.vercel.app` (plus an
 
 For S3-compatible direct uploads, configure bucket CORS for the exact frontend origins in `CLIENT_URL`. With the server dependencies installed and `server/.env` configured, run `npm run configure:bucket-cors --prefix server`; the command sets the required `GET`, `HEAD`, and multipart `PUT` methods and exposes the `ETag` response header. The active upload flow uses S3; Cloudinary and Firebase are optional and are not required for it.
 
-WebRTC currently uses public STUN servers only. Calls may fail on networks that require a TURN relay; configure a trusted TURN service before promising connectivity across restrictive NATs or firewalls.
+WebRTC sends ICE server settings from the API to authenticated participants in the room. STUN is included by default; TURN is optional but required on some restrictive networks. To configure TURN, set these **server-side** variables in the API host or `server/.env` using values from your TURN provider:
+
+```text
+TURN_SERVER_URL=turn:<provider-host>:3478?transport=udp,turn:<provider-host>:3478?transport=tcp,turns:<provider-host>:5349?transport=tcp
+TURN_USERNAME=<provider-issued-username>
+TURN_CREDENTIAL=<provider-issued-credential>
+```
+
+Replace the example URLs with the exact transports and credentials your provider supports; omit unsupported URLs. The server accepts comma-separated `turn:` and `turns:` URLs. Keep these out of `VITE_*` variables and source control. TURN credentials are necessarily delivered to calling browsers. Do not use privileged credentials; use provider-issued short-lived credentials if you can refresh the server environment before they expire, or a restricted and rotated credential. LDRS does not mint provider credentials or provide TURN hosting. If these variables are unset or incomplete, the UI warns that TURN is unavailable and connections remain STUN-only.
+
+The call UI reports Connected only after the peer connection reaches that state. Browser diagnostics log the selected ICE candidate types after connection; a `relay` candidate is evidence that the established path used TURN. Same-network or local development checks do not verify cross-network or TURN connectivity.
 
 ---
 
@@ -128,6 +138,10 @@ WebRTC currently uses public STUN servers only. Calls may fail on networks that 
 | `call:offer` | Client → Partner | WebRTC offer |
 | `call:answer` | Client → Partner | WebRTC answer |
 | `call:ice-candidate` | Both | ICE candidate |
+| `call:ice-config` | Client → Server | Get room-authorized STUN/TURN configuration |
+| `call:restart-request` | Client → Partner | Ask the offerer to restart ICE |
+| `call:retry-request` | Client → Partner | Ask the offerer to start a new negotiation |
+| `call:end` | Both | End the active call session |
 
 ---
 
