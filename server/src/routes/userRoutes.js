@@ -10,11 +10,11 @@ const {
   loginValidation,
 } = require('../controllers/userController');
 const { protect } = require('../middleware/auth');
-const { profileCreationLimiter } = require('../middleware/rateLimiter');
+const { profileCreationLimiter, loginLimiter } = require('../middleware/rateLimiter');
 
 // Public routes
 router.post('/register', profileCreationLimiter, registerValidation, createProfile);
-router.post('/login', loginValidation, login);
+router.post('/login', loginLimiter, loginValidation, login);
 
 // Protected routes
 router.get('/me', protect, getMyProfile);

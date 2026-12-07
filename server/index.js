@@ -1,5 +1,9 @@
 require('dotenv').config();
 
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET is required. Set a unique secret in the server environment before starting the API.');
+}
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -70,8 +74,8 @@ app.use(
   })
 );
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
-app.use(express.json({ limit: '2gb' }));
-app.use(express.urlencoded({ limit: '2gb', extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ limit: '100kb', extended: true }));
 app.use(rateLimiter);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────

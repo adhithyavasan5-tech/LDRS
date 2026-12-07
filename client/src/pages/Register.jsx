@@ -105,6 +105,7 @@ const Register = () => {
               <button
                 key={g}
                 type="button"
+                aria-pressed={formData.gender === g}
                 onClick={() => setFormData({ ...formData, gender: g })}
                 className={`py-2 px-3 rounded-lg text-sm font-medium transition-all ${
                   formData.gender === g
