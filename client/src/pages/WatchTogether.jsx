@@ -32,6 +32,7 @@ const WatchTogether = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partnerConnected, setPartnerConnected] = useState(false);
+  const [callInitiator, setCallInitiator] = useState(false);
 
   // =========================================================
   // CHAT STATE
@@ -184,6 +185,7 @@ const WatchTogether = () => {
             setPartnerConnected(
               participantCount >= 2
             );
+            setCallInitiator(false);
           }
         );
       } catch (err) {
@@ -227,6 +229,7 @@ const WatchTogether = () => {
       );
 
       setPartnerConnected(true);
+      setCallInitiator(true);
     };
 
     const handlePartnerLeft = (data) => {
@@ -236,6 +239,7 @@ const WatchTogether = () => {
       );
 
       setPartnerConnected(false);
+      setCallInitiator(false);
       setIsPartnerTyping(false);
     };
 
@@ -694,6 +698,8 @@ const WatchTogether = () => {
               <VideoCall
                 socket={socket}
                 roomCode={currentRoomCode}
+                partnerConnected={partnerConnected}
+                callInitiator={callInitiator}
               />
 
             </div>

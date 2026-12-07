@@ -3,6 +3,7 @@ const Room = require('../models/Room');
 const User = require('../models/User');
 const UploadSession = require('../models/UploadSession');
 const { deleteS3Object } = require('../controllers/uploadController');
+const getIceServerConfiguration = require('../config/iceServerConfig');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Active room tracking
@@ -12,6 +13,14 @@ const activeRooms = new Map();
 
 // roomCode → Timeout
 const pendingDeletions = new Map();
+
+const getSignalingRoom = (socket, roomCode) => {
+  const code = typeof roomCode === 'string'
+    ? roomCode.toUpperCase().trim()
+    : socket.currentRoom;
+
+  return code && socket.currentRoom === code ? code : null;
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Schedule room + movie deletion
@@ -729,20 +738,28 @@ const initSocketHandlers = (io) => {
     // ─────────────────────────────────────────────────────────────────────────
     // WebRTC: Call Offer
     // ─────────────────────────────────────────────────────────────────────────
+    socket.on('call:ice-config', ({ roomCode } = {}, callback) => {
+      if (!socket.userId || !getSignalingRoom(socket, roomCode)) {
+        callback?.({ error: 'Join an authorized room before requesting call configuration.' });
+        return;
+      }
+
+      callback?.(getIceServerConfiguration());
+    });
+
     socket.on(
       'call:offer',
-      ({ roomCode, offer } = {}) => {
-        const code =
-          roomCode?.toUpperCase() ||
-          socket.currentRoom;
-
-        if (!code || socket.currentRoom !== code) {
+      ({ roomCode, offer, callId } = {}) => {
+        const code = getSignalingRoom(socket, roomCode);
+        if (!code || typeof callId !== 'string' || !offer?.sdp || offer.type !== 'offer') {
           return;
         }
 
         socket.to(code).emit(
           'call:offer',
           {
+            roomCode: code,
+            callId,
             offer,
             fromId: socket.id,
             fromUserId: socket.userId
@@ -756,18 +773,17 @@ const initSocketHandlers = (io) => {
     // ─────────────────────────────────────────────────────────────────────────
     socket.on(
       'call:answer',
-      ({ roomCode, answer } = {}) => {
-        const code =
-          roomCode?.toUpperCase() ||
-          socket.currentRoom;
-
-        if (!code || socket.currentRoom !== code) {
+      ({ roomCode, answer, callId } = {}) => {
+        const code = getSignalingRoom(socket, roomCode);
+        if (!code || typeof callId !== 'string' || !answer?.sdp || answer.type !== 'answer') {
           return;
         }
 
         socket.to(code).emit(
           'call:answer',
           {
+            roomCode: code,
+            callId,
             answer,
             fromId: socket.id
           }
@@ -780,27 +796,55 @@ const initSocketHandlers = (io) => {
     // ─────────────────────────────────────────────────────────────────────────
     socket.on(
       'call:ice-candidate',
-      ({
-        roomCode,
-        candidate
-      } = {}) => {
-        const code =
-          roomCode?.toUpperCase() ||
-          socket.currentRoom;
-
-        if (!code || socket.currentRoom !== code) {
+      ({ roomCode, candidate, callId } = {}) => {
+        const code = getSignalingRoom(socket, roomCode);
+        if (!code || typeof callId !== 'string' || !candidate?.candidate) {
           return;
         }
 
         socket.to(code).emit(
           'call:ice-candidate',
           {
+            roomCode: code,
+            callId,
             candidate,
             fromId: socket.id
           }
         );
       }
     );
+
+    socket.on('call:restart-request', ({ roomCode, callId } = {}) => {
+      const code = getSignalingRoom(socket, roomCode);
+      if (!code || typeof callId !== 'string') return;
+
+      socket.to(code).emit('call:restart-request', {
+        roomCode: code,
+        callId,
+        fromId: socket.id
+      });
+    });
+
+    socket.on('call:retry-request', ({ roomCode } = {}) => {
+      const code = getSignalingRoom(socket, roomCode);
+      if (!code) return;
+
+      socket.to(code).emit('call:retry-request', {
+        roomCode: code,
+        fromId: socket.id
+      });
+    });
+
+    socket.on('call:end', ({ roomCode, callId } = {}) => {
+      const code = getSignalingRoom(socket, roomCode);
+      if (!code) return;
+
+      socket.to(code).emit('call:end', {
+        roomCode: code,
+        callId,
+        fromId: socket.id
+      });
+    });
 
     // ─────────────────────────────────────────────────────────────────────────
     // Connection: Status
