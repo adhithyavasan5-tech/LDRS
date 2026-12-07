@@ -990,10 +990,6 @@ const MoviePlayer = ({
       ) : (
         <>
 
-          {/* VIDEO URL DEBUG */}
-          <div className="absolute top-2 left-2 z-50 bg-black/80 text-white text-xs p-2 rounded">
-            VIDEO URL: {url || 'NO URL'}
-          </div>
           {/* VIDEO */}
           <video
             ref={videoRef}

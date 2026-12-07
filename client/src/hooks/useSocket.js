@@ -28,6 +28,9 @@ export const useSocket = () => {
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      if (getSocket() === socket) {
+        disconnectSocket();
+      }
     };
   }, [token]);
 

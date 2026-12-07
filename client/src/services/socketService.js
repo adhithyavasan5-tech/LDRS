@@ -8,7 +8,7 @@ let socket = null;
  * @returns {Socket}
  */
 export const initSocket = (token) => {
-  if (socket?.connected) return socket;
+  if (socket) return socket;
   const socketUrl =
     import.meta.env.VITE_SOCKET_URL ||
     import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ||

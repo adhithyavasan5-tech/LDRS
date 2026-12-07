@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useId } from 'react';
 
 const Input = forwardRef(
   (
@@ -14,10 +14,13 @@ const Input = forwardRef(
     },
     ref
   ) => {
+    const generatedId = useId();
+    const inputId = props.id || generatedId;
+
     return (
       <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
         {label && (
-          <label className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+          <label htmlFor={inputId} className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
             {label}
           </label>
         )}
@@ -32,6 +35,8 @@ const Input = forwardRef(
           )}
           <input
             ref={ref}
+            id={inputId}
+            aria-invalid={error ? 'true' : undefined}
             className={`input-field ${leftIcon ? 'pl-10' : ''} ${rightIcon ? 'pr-10' : ''} ${
               error ? 'border-red-500/60 focus:border-red-500 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.12)]' : ''
             } ${className}`}

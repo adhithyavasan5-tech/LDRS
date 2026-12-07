@@ -13,11 +13,11 @@ A premium full-stack web application for long-distance couples to watch movies t
 | Frontend | React 18 + Vite + Tailwind CSS |
 | Backend | Node.js + Express.js |
 | Real-time | Socket.io |
-| Video Call | WebRTC (Agora-ready) |
+| Video Call | WebRTC (STUN configured; TURN service not configured) |
 | Database | MongoDB Atlas + Mongoose |
-| File Storage | Cloudinary (S3-ready) |
-| Notifications | Firebase Cloud Messaging |
-| Auth | JWT (no email/password) |
+| File Storage | S3-compatible object storage |
+| Notifications | Firebase Admin configuration (integration inactive) |
+| Auth | Email/password + JWT |
 
 ---
 
@@ -54,9 +54,11 @@ cp .env.example server/.env
 
 Required values:
 - `MONGODB_URI` — MongoDB Atlas connection string
-- `JWT_SECRET` — Any random secret string
-- `CLOUDINARY_*` — From your Cloudinary dashboard
-- `FIREBASE_*` — From your Firebase project settings
+- `JWT_SECRET` — A unique, cryptographically random secret
+- `AWS_S3_BUCKET_NAME`, `AWS_REGION`, and AWS credentials (or the host's default AWS credential provider)
+- `CLIENT_URL` — Frontend origin(s), used for API and bucket CORS
+
+For Backblaze B2 or Cloudflare R2, also set `AWS_S3_ENDPOINT`. Cloudinary and Firebase variables are optional; the current upload flow uses S3-compatible storage, and push notifications are not yet wired into the application.
 
 ### 3. Start development servers
 
@@ -70,11 +72,31 @@ This starts:
 
 ---
 
+## Production Deployment (Vercel + API Host)
+
+The Vercel configuration in `client/vercel.json` serves the client-side application and its SPA routes. The Express API and Socket.IO server are not deployed by that configuration. Deploy the `server/` application to a long-running Node.js host with WebSocket support; Vercel's static frontend deployment alone cannot provide the API or persistent Socket.IO connections.
+
+For the Vercel project, set **Root Directory** to `client`, **Build Command** to `npm run build`, and **Output Directory** to `dist`. Set these build-time environment variables in the Vercel project settings:
+
+```text
+VITE_API_URL=https://<your-api-domain>/api
+VITE_SOCKET_URL=https://<your-api-domain>
+```
+
+In the API host settings, set `CLIENT_URL=https://ldrs-blue.vercel.app` (plus any custom frontend domains), `JWT_SECRET` to a unique random secret, and the required database and S3 variables from `.env.example`. The API host must provide HTTPS and WebSocket support. Do not put database, JWT, Cloudinary, Firebase, or S3 secrets in `VITE_*` variables.
+
+For S3-compatible direct uploads, configure bucket CORS for the exact frontend origins in `CLIENT_URL`. With the server dependencies installed and `server/.env` configured, run `npm run configure:bucket-cors --prefix server`; the command sets the required `GET`, `HEAD`, and multipart `PUT` methods and exposes the `ETag` response header. The active upload flow uses S3; Cloudinary and Firebase are optional and are not required for it.
+
+WebRTC currently uses public STUN servers only. Calls may fail on networks that require a TURN relay; configure a trusted TURN service before promising connectivity across restrictive NATs or firewalls.
+
+---
+
 ## API Routes
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/users/register` | Create user profile |
+| POST | `/api/users/login` | Authenticate with email and password |
 | GET | `/api/users/me` | Get current user |
 | GET | `/api/users/:id` | Get user by ID |
 | POST | `/api/rooms/create` | Create movie date room |
@@ -114,7 +136,7 @@ This starts:
 ```
 Landing Page
     ↓
-Create Profile (Name, Gender, Age — no password)
+Create Profile (Email, Password, Name, Gender, Age)
     ↓
 Home Dashboard
     ↓
